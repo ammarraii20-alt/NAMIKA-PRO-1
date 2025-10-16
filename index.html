@@ -1,0 +1,610 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>NAMIKA • MHCS 3T (Firestore)</title>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <!-- Firebase (compat for simple initializeApp + firestore usage) -->
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-firestore-compat.js"></script>
+
+  <link rel="icon" href="data:,">
+  <style>
+    /* ========== THEME (minimalis lembut, earth tone) ========== */
+    :root{
+      --bg:#f7f5f0;
+      --card:#ffffff;
+      --primary:#a67b5b;
+      --accent:#6b4f3b;
+      --muted:#e2d6c5;
+      --text:#37342f;
+      --success:#2e7d32;
+      --danger:#c62828;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%}
+    body{
+      margin:0;
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background:var(--bg);
+      color:var(--text);
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+      padding-bottom:64px;
+      scroll-behavior: smooth;
+    }
+
+    /* header */
+    header{
+      background: linear-gradient(90deg,var(--primary),var(--muted));
+      color:#fff;
+      padding:18px;
+      display:flex;
+      gap:12px;
+      align-items:center;
+      justify-content:space-between;
+      position:sticky; top:0; z-index:100;
+      box-shadow:0 6px 18px rgba(30,20,10,0.06);
+    }
+    .brand {
+      display:flex; gap:12px; align-items:center;
+    }
+    .brand h1{font-size:1.05rem; margin:0; font-weight:700}
+    .brand p{margin:0; font-size:0.82rem; opacity:0.95}
+
+    nav a{color:#fff; text-decoration:none; margin-left:12px; font-size:0.95rem}
+    nav a:hover{text-decoration:underline; opacity:0.95}
+
+    main{max-width:1100px; margin:22px auto; padding:18px;}
+
+    .grid {
+      display:grid;
+      grid-template-columns: 1fr 420px;
+      gap:18px;
+    }
+    @media(max-width:980px){
+      .grid{grid-template-columns:1fr;}
+    }
+
+    .card{
+      background:var(--card);
+      border-radius:12px;
+      padding:16px;
+      box-shadow:0 10px 30px rgba(30,20,10,0.04);
+    }
+
+    h2{margin:0 0 8px 0; color:var(--accent)}
+    p.lead{margin:0 0 12px 0; color:rgba(55,52,47,0.85)}
+
+    form .row{display:flex; gap:12px}
+    form .row.column{flex-direction:column}
+    form label{display:block; font-weight:600; margin-bottom:6px; font-size:0.92rem}
+    input[type="text"], input[type="number"], select, textarea{
+      width:100%; padding:10px 12px; border-radius:8px; border:1px solid var(--muted); font-size:0.95rem;
+      background:#fff;
+    }
+    textarea{resize:vertical}
+
+    .actions{display:flex; gap:8px; flex-wrap:wrap}
+    .btn{
+      background:var(--primary); color:#fff; border:none; padding:10px 14px; border-radius:10px; cursor:pointer; font-weight:700;
+      box-shadow: 0 6px 18px rgba(166,123,91,0.12);
+    }
+    .btn.ghost{background:transparent; color:var(--accent); border:1px solid var(--muted); box-shadow:none}
+    .btn.warn{background:var(--danger)}
+    .muted{color:#7b6e60; font-size:0.92rem}
+
+    /* right column widgets */
+    .widget {display:flex; flex-direction:column; gap:12px}
+    .scoreBox{background:linear-gradient(180deg,#fff 0%, #fbf6ef 100%); padding:12px; border-radius:10px; text-align:center}
+    .scoreVal{font-size:2.4rem; color:var(--accent); font-weight:800}
+    .tier {display:inline-block; padding:8px 12px; border-radius:999px; background:var(--muted); color:var(--accent); font-weight:800; margin-top:8px}
+
+    /* history list */
+    .history-list{display:flex; flex-direction:column; gap:10px; margin-top:10px; max-height:360px; overflow:auto; padding-right:4px}
+    .hist{background:#fff; padding:10px; border-radius:8px; border:1px solid #f0e6d9}
+    .meta{font-size:0.85rem; color:#666; margin-top:6px}
+
+    /* chart */
+    .chartWrap{height:220px; width:100%;}
+
+    /* footer fixed */
+    footer{position:fixed; left:0; right:0; bottom:0; background:linear-gradient(90deg,var(--muted),var(--primary)); color:#fff; padding:10px 14px; font-size:0.9rem; text-align:center}
+
+    /* subtle fade-in */
+    .fade{opacity:0; transform:translateY(10px); transition:all .6s cubic-bezier(.2,.9,.2,1)}
+    .fade.show{opacity:1; transform:none}
+    .illustr {max-width:140px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <!-- simple svg kartun ibu hamil minimal -->
+      <svg class="illustr" viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden>
+        <defs><linearGradient id="g1" x1="0" x2="1"><stop offset="0" stop-color="#f6e9d8"/><stop offset="1" stop-color="#ffd7b5"/></linearGradient></defs>
+        <rect x="0" y="0" width="120" height="120" rx="20" fill="url(#g1)"/>
+        <!-- simplified figure -->
+        <circle cx="40" cy="36" r="8" fill="#6b4f3b"/>
+        <path d="M32 52c-2 8 8 20 16 20s18-10 18-18c0-10-6-18-14-18-7 0-18 6-20 16z" fill="#fff8f0" stroke="#6b4f3b" stroke-width="1"/>
+        <ellipse cx="66" cy="66" rx="18" ry="16" fill="#eecaa8" />
+        <path d="M54 58c6 10 24 8 28 2" stroke="#6b4f3b" stroke-width="2" fill="none" stroke-linecap="round"/>
+      </svg>
+
+      <div>
+        <h1>NAMIKA • MHCS 3T</h1>
+        <p class="muted">Maternal Health Credit Score — Firestore Edition (Prototype)</p>
+      </div>
+    </div>
+
+    <nav>
+      <a href="#form">Form</a>
+      <a href="#historySection">Riwayat</a>
+      <a href="#about">Tentang</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="grid fade" id="form">
+      <!-- LEFT: form -->
+      <div class="card">
+        <h2>Input Data Ibu</h2>
+        <p class="lead">Masukkan data dasar — skor MHCS akan dihitung secara otomatis dan dapat disimpan ke Firestore.</p>
+
+        <form id="mhcsForm">
+          <div style="display:flex; gap:12px; flex-wrap:wrap">
+            <div style="flex:1; min-width:160px">
+              <label>Nama Ibu</label>
+              <input id="nama" type="text" placeholder="Siti Aminah" required>
+            </div>
+
+            <div style="width:120px">
+              <label>Usia (tahun)</label>
+              <input id="umur" type="number" min="12" max="60" value="28" required>
+            </div>
+          </div>
+
+          <div style="display:grid; grid-template-columns:repeat(2,1fr); gap:12px; margin-top:12px">
+            <div>
+              <label>Estimasi Kunjungan ANC</label>
+              <input id="expVisits" type="number" min="1" value="4" required>
+            </div>
+            <div>
+              <label>Kunjungan Terpenuhi</label>
+              <input id="doneVisits" type="number" min="0" value="2" required>
+            </div>
+
+            <div>
+              <label>Kepatuhan Minum Fe (%)</label>
+              <input id="feAdherence" type="number" min="0" max="100" value="70" required>
+            </div>
+            <div>
+              <label>Ikut Kelas Ibu</label>
+              <select id="classes">
+                <option value="1">Ya</option>
+                <option value="0">Tidak</option>
+              </select>
+            </div>
+
+            <div>
+              <label>Sistol (mmHg)</label>
+              <input id="sistol" type="number" min="60" max="220" value="120" required>
+            </div>
+            <div>
+              <label>Diastol (mmHg)</label>
+              <input id="diastol" type="number" min="40" max="140" value="80" required>
+            </div>
+
+            <div>
+              <label>Hb (g/dL)</label>
+              <input id="hb" type="number" step="0.1" min="5" max="17" value="11.5" required>
+            </div>
+            <div>
+              <label>IMT sebelum hamil (BMI)</label>
+              <input id="bmi" type="number" step="0.1" min="12" max="50" value="23.0" required>
+            </div>
+
+            <div>
+              <label>Laporan Kader / bulan</label>
+              <input id="reports" type="number" min="0" value="2" required>
+            </div>
+            <div>
+              <label>Dukungan Keluarga</label>
+              <select id="familySupport">
+                <option value="1">Ada</option>
+                <option value="0">Tidak</option>
+              </select>
+            </div>
+
+            <div>
+              <label>Event Komunitas / bulan</label>
+              <input id="events" type="number" min="0" value="1" required>
+            </div>
+            <div>
+              <label>Nomor/ID (opsional)</label>
+              <input id="phone" type="text" placeholder="0812xxxx">
+            </div>
+          </div>
+
+          <div style="margin-top:12px">
+            <label>Catatan / Keluhan (opsional)</label>
+            <textarea id="notes" rows="2" placeholder="pusing, bengkak..."></textarea>
+          </div>
+
+          <div class="actions" style="margin-top:12px">
+            <button class="btn" type="submit">Hitung & Simpan</button>
+            <button class="btn ghost" type="button" id="previewBtn">Hitung (Preview)</button>
+            <button class="btn ghost" type="button" id="clearFormBtn">Reset Form</button>
+            <div style="flex:1"></div>
+            <button class="btn ghost" id="exportAllBtn" type="button">Export Semua (JSON)</button>
+          </div>
+        </form>
+
+        <div id="resultCard" class="card" style="margin-top:14px; display:none">
+          <div style="display:flex; gap:12px; align-items:center">
+            <div>
+              <div style="font-weight:700">MHCS Score</div>
+              <div style="font-size:28px; color:var(--accent);" id="scoreVal">0</div>
+              <div style="margin-top:6px"><span id="tierBadge" class="tier">—</span></div>
+            </div>
+
+            <div style="flex:1">
+              <div id="resultBreakdown" class="muted" style="font-size:0.95rem"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- RIGHT: widgets -->
+      <aside>
+        <div class="card widget">
+          <div class="scoreBox">
+            <div style="font-weight:700; color:#666">Rata-rata Skor (Terakhir)</div>
+            <div class="scoreVal" id="avgScore">—</div>
+            <div class="muted" style="margin-top:6px" id="countRecords">— rekaman</div>
+          </div>
+
+          <div class="card" style="padding:12px">
+            <div style="display:flex; justify-content:space-between; align-items:center">
+              <div style="font-weight:700">Trend Skor (7 hari)</div>
+              <small class="muted">Realtime</small>
+            </div>
+            <div class="chartWrap" style="margin-top:8px">
+              <canvas id="scoreChart"></canvas>
+            </div>
+          </div>
+
+          <div class="card" style="padding:12px; text-align:center">
+            <div style="font-weight:700">Status koneksi</div>
+            <div id="connStatus" class="muted" style="margin-top:6px">—</div>
+            <small class="muted">Firestore real-time</small>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- history section -->
+    <section id="historySection" class="card fade" style="margin-top:18px">
+      <h2>Riwayat Tersimpan</h2>
+      <p class="lead">Daftar rekaman dari Firestore (data real-time). Kamu dapat menghapus atau mengekspor setiap rekaman.</p>
+
+      <div id="historyList" class="history-list"></div>
+    </section>
+
+    <!-- about -->
+    <section id="about" class="card fade" style="margin-top:18px">
+      <h2>Tentang Aplikasi</h2>
+      <p class="muted">Prototype NAMIKA • MHCS 3T terintegrasi dengan <strong>Google Firestore</strong>. Skor dan algoritma mengikuti konsep MHCS 3T:
+      <ul>
+        <li>Kepatuhan ANC (maks 400)</li>
+        <li>Indikator Medis (maks 400)</li>
+        <li>Partisipasi Komunitas (maks 200)</li>
+      </ul>
+      </p>
+      <p class="muted"><small>Catatan: ini prototype edukasi / proof-of-concept. Untuk produksi: validasi medis, otentikasi, aturan akses & enkripsi data wajib ditambahkan.</small></p>
+    </section>
+  </main>
+
+  <footer>© 2025 NAMIKA • MHCS 3T — Firestore Prototype</footer>
+
+  <script>
+    /* ===========================
+       NOTE: You must create file
+       `firebase-config.js` that defines:
+       window.__FIREBASE_CONFIG = { apiKey: "...", authDomain: "...", projectId: "...", ... }
+       =========================== */
+    if (!window.__FIREBASE_CONFIG) {
+      console.warn('firebase-config.js belum dimuat — isi config Firebase Anda. Lihat README.md');
+    }
+
+    // Initialize Firebase only if config available
+    let db = null;
+    try {
+      if (window.__FIREBASE_CONFIG) {
+        firebase.initializeApp(window.__FIREBASE_CONFIG);
+        db = firebase.firestore();
+        // enable timestamps in snapshots
+        db.settings({ timestampsInSnapshots: true });
+      }
+    } catch (err) {
+      console.error('Firebase init error', err);
+    }
+
+    // helper clamp
+    const clamp = (v,min,max)=>Math.max(min,Math.min(max,v));
+
+    // scoring algorithm (same logic as prototype)
+    function scoreMHCS(values) {
+      const MAX_ANC = 400, MAX_MED = 400, MAX_COMM = 200;
+
+      // ANC
+      let visitRatio = values.expVisits>0 ? clamp(values.doneVisits / values.expVisits,0,1):0;
+      const feRatio = clamp(values.feAdherence/100,0,1);
+      const classes = values.classes?1:0;
+      const ancComposite = visitRatio*0.5 + feRatio*0.3 + classes*0.2;
+      const ancScore = Math.round(ancComposite * MAX_ANC);
+
+      // MED
+      let bpNorm = 0;
+      const sys=values.sistol, dia=values.diastol;
+      if (!isNaN(sys) && !isNaN(dia)) {
+        const sysOk = (sys>=90 && sys<=140);
+        const diaOk = (dia>=60 && dia<=90);
+        if (sysOk && diaOk) bpNorm = 1;
+        else {
+          const sysDev = Math.min(Math.abs(sys-120)/60,1);
+          const diaDev = Math.min(Math.abs(dia-80)/50,1);
+          bpNorm = clamp(1 - ((sysDev + diaDev)/2),0,1);
+        }
+      }
+      const hbNorm = clamp((values.hb - 7) / (11 - 7), 0, 1);
+      let bmiNorm = 0;
+      if (values.bmi >= 18.5 && values.bmi <= 29.9) bmiNorm = 1;
+      else {
+        const diff = values.bmi < 18.5 ? (18.5 - values.bmi)/10 : (values.bmi - 29.9)/20;
+        bmiNorm = clamp(1 - diff, 0, 1);
+      }
+      const medComposite = bpNorm*0.5 + hbNorm*0.3 + bmiNorm*0.2;
+      const medScore = Math.round(medComposite * MAX_MED);
+
+      // COMM
+      const reportsNorm = clamp(values.reports / 10, 0, 1);
+      const familyNorm = values.familySupport ? 1 : 0;
+      const eventsNorm = clamp(values.events / 5, 0, 1);
+      const commComposite = reportsNorm*0.5 + familyNorm*0.3 + eventsNorm*0.2;
+      const commScore = Math.round(commComposite * MAX_COMM);
+
+      const total = clamp( Math.round(ancScore + medScore + commScore), 0, 1000 );
+      return {
+        total,
+        breakdown:{anc:ancScore, med:medScore, comm:commScore, ancComposite:+ancComposite.toFixed(3), medComposite:+medComposite.toFixed(3), commComposite:+commComposite.toFixed(3)}
+      };
+    }
+
+    function tierFromScore(s){
+      if (s >= 850) return {tier:'Gold', color:'#f4d35e', note:'Eligible for highest-tier incentives'};
+      if (s >= 700) return {tier:'Silver', color:'#c0c0c0', note:'Eligible for mid-tier incentives'};
+      if (s >= 500) return {tier:'Bronze', color:'#c68642', note:'Eligible for basic incentives'};
+      return {tier:'Below Bronze', color:'#d66d6d', note:'Needs improvement / follow-up'};
+    }
+
+    // DOM
+    const mhcsForm = document.getElementById('mhcsForm');
+    const resultCard = document.getElementById('resultCard');
+    const scoreVal = document.getElementById('scoreVal');
+    const tierBadge = document.getElementById('tierBadge');
+    const resultBreakdown = document.getElementById('resultBreakdown');
+    const historyList = document.getElementById('historyList');
+    const avgScoreEl = document.getElementById('avgScore');
+    const countRecordsEl = document.getElementById('countRecords');
+    const connStatus = document.getElementById('connStatus');
+
+    // Chart
+    let scoreChart = null;
+    function initChart(){
+      const ctx = document.getElementById('scoreChart').getContext('2d');
+      scoreChart = new Chart(ctx, {
+        type:'line',
+        data:{labels:[], datasets:[{label:'Avg Score', data:[], tension:0.3, borderWidth:2, borderColor: '#6b4f3b', backgroundColor:'rgba(107,79,59,0.12)', fill:true}]},
+        options:{responsive:true, maintainAspectRatio:false, scales:{y:{beginAtZero:true, max:1000}}}
+      });
+    }
+    initChart();
+
+    // realtime listener & helpers
+    const collectionName = 'mhcs_records';
+    let unsubscribe = null;
+
+    function startRealtime(){
+      if (!db) {
+        connStatus.textContent = 'Firestore belum terhubung';
+        return;
+      }
+      try {
+        connStatus.textContent = 'Terhubung — memuat...';
+        unsubscribe = db.collection(collectionName)
+          .orderBy('createdAt','desc')
+          .limit(200)
+          .onSnapshot(snapshot=>{
+            const docs = [];
+            snapshot.forEach(doc=> docs.push(Object.assign({id:doc.id}, doc.data())));
+            renderHistory(docs);
+            connStatus.textContent = 'Tersinkron (Realtime)';
+          }, err=>{
+            console.error('snapshot err', err);
+            connStatus.textContent = 'Error sinkronisasi';
+          });
+      } catch(err){
+        console.error('startRealtime error', err);
+        connStatus.textContent = 'Error memulai realtime';
+      }
+    }
+
+    function renderHistory(items){
+      if(!items || items.length===0){
+        historyList.innerHTML = '<div class="muted">Belum ada rekaman.</div>';
+        avgScoreEl.textContent = '—';
+        countRecordsEl.textContent = '0 rekaman';
+        updateChart([]);
+        return;
+      }
+      historyList.innerHTML = items.map(it=> {
+        const d = new Date(it.createdAt);
+        return `<div class="hist">
+          <div style="display:flex; justify-content:space-between; align-items:center">
+            <div style="font-weight:700">${it.inputs.nama || '-' } <span style="font-weight:600; color:#777">(${it.tier})</span></div>
+            <div style="font-size:0.85rem; color:#666">${d.toLocaleString()}</div>
+          </div>
+          <div class="meta">Score: <strong>${it.score}</strong> • Kunjungan: ${it.inputs.doneVisits}/${it.inputs.expVisits} • Fe: ${it.inputs.feAdherence}% • Hb: ${it.inputs.hb} g/dL</div>
+          <div style="margin-top:8px;"><small>${it.inputs.notes||''}</small></div>
+          <div style="display:flex; gap:8px; margin-top:8px">
+            <button class="btn ghost" onclick="deleteRecord('${it.id}')">Hapus</button>
+            <button class="btn ghost" onclick="exportSingle('${it.id}')">Export</button>
+          </div>
+        </div>`;
+      }).join('');
+
+      // average & count
+      const avg = Math.round(items.reduce((s,i)=>s+i.score,0)/items.length);
+      avgScoreEl.textContent = avg;
+      countRecordsEl.textContent = items.length + ' rekaman';
+
+      // chart: take last 14 records grouped by date (date label)
+      const grouped = {};
+      items.slice().reverse().forEach(it => {
+        const day = new Date(it.createdAt).toLocaleDateString();
+        if(!grouped[day]) grouped[day]=[];
+        grouped[day].push(it.score);
+      });
+      const labels = Object.keys(grouped).slice(-14);
+      const data = labels.map(l => Math.round(grouped[l].reduce((s,a)=>s+a,0)/grouped[l].length));
+      updateChart({labels, data});
+    }
+
+    function updateChart({labels=[], data=[]}){
+      if(!scoreChart) return;
+      scoreChart.data.labels = labels;
+      scoreChart.data.datasets[0].data = data;
+      scoreChart.update();
+    }
+
+    // delete record
+    window.deleteRecord = async function(id){
+      if(!confirm('Hapus rekaman ini?')) return;
+      try {
+        await db.collection(collectionName).doc(id).delete();
+        alert('Rekaman dihapus');
+      } catch(err){
+        console.error(err); alert('Gagal menghapus: '+err.message);
+      }
+    };
+
+    window.exportSingle = function(id){
+      db.collection(collectionName).doc(id).get().then(doc=>{
+        if(!doc.exists) { alert('Dokumen tidak ditemukan'); return; }
+        const data = Object.assign({id:doc.id}, doc.data());
+        const blob = new Blob([JSON.stringify(data, null, 2)], {type:'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = `mhcs_${doc.id}.json`; a.click();
+        URL.revokeObjectURL(url);
+      }).catch(err=>{ console.error(err); alert('Gagal export: '+err.message); });
+    };
+
+    // export all
+    document.getElementById('exportAllBtn').addEventListener('click', async ()=>{
+      try {
+        const snap = await db.collection(collectionName).get();
+        const all = [];
+        snap.forEach(d=> all.push(Object.assign({id:d.id}, d.data())));
+        const blob = new Blob([JSON.stringify(all, null, 2)], {type:'application/json'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'mhcs_all.json'; a.click(); URL.revokeObjectURL(url);
+      } catch(err){
+        console.error(err); alert('Export gagal: '+err.message);
+      }
+    });
+
+    // form submit -> compute and save
+    mhcsForm.addEventListener('submit', async (e)=>{
+      e.preventDefault();
+      const values = collectForm();
+      const res = scoreMHCS(values);
+      const tier = tierFromScore(res.total);
+      // prepare doc
+      const doc = {
+        score: res.total,
+        tier: tier.tier,
+        breakdown: res.breakdown,
+        inputs: values,
+        createdAt: new Date().toISOString()
+      };
+      // save to firestore
+      try {
+        await db.collection(collectionName).add(doc);
+        // show result quickly
+        renderResult(res, tier, values);
+        alert('Tersimpan ke Firestore ✅');
+      } catch(err){
+        console.error('save err', err);
+        alert('Gagal menyimpan: ' + err.message);
+      }
+    });
+
+    // preview (compute only)
+    document.getElementById('previewBtn').addEventListener('click', ()=>{
+      const values = collectForm();
+      const res = scoreMHCS(values);
+      const tier = tierFromScore(res.total);
+      renderResult(res, tier, values);
+    });
+
+    document.getElementById('clearFormBtn').addEventListener('click', ()=>{
+      if (!confirm('Reset form?')) return;
+      mhcsForm.reset();
+    });
+
+    function collectForm(){
+      return {
+        nama: document.getElementById('nama').value || '',
+        umur: Number(document.getElementById('umur').value) || null,
+        expVisits: Number(document.getElementById('expVisits').value) || 0,
+        doneVisits: Number(document.getElementById('doneVisits').value) || 0,
+        feAdherence: Number(document.getElementById('feAdherence').value) || 0,
+        classes: Number(document.getElementById('classes').value)===1,
+        sistol: Number(document.getElementById('sistol').value) || 0,
+        diastol: Number(document.getElementById('diastol').value) || 0,
+        hb: Number(document.getElementById('hb').value) || 0,
+        bmi: Number(document.getElementById('bmi').value) || 0,
+        reports: Number(document.getElementById('reports').value) || 0,
+        familySupport: Number(document.getElementById('familySupport').value)===1,
+        events: Number(document.getElementById('events').value) || 0,
+        phone: document.getElementById('phone').value || '',
+        notes: document.getElementById('notes').value || ''
+      };
+    }
+
+    function renderResult(res, tier, values){
+      resultCard.style.display = 'block';
+      scoreVal.textContent = res.total;
+      tierBadge.textContent = tier.tier;
+      tierBadge.style.background = tier.color;
+      resultBreakdown.innerHTML = `
+        Kepatuhan ANC: ${res.breakdown.anc} / 400<br>
+        Indikator Medis: ${res.breakdown.med} / 400<br>
+        Partisipasi Komunitas: ${res.breakdown.comm} / 200<br>
+        <div class="meta">Catatan: ${values.notes || '-'}</div>
+      `;
+    }
+
+    // start
+    if (db) startRealtime();
+    // fade-in
+    window.addEventListener('load', ()=>document.querySelectorAll('.fade').forEach(el=>el.classList.add('show')));
+  </script>
+</body>
+</html>
